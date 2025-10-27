@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="ru">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Arduino Sensor Dashboard</title>
+
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+    <nav class="navbar navbar-expand-lg navbar-dark">
+        <div class="container-fluid">
+            <a class="navbar-brand" href="#">
+                <i class="fas fa-microchip me-2"></i>
+                Arduino Sensor Dashboard
+            </a>
+            <div class="d-flex align-items-center">
+                <span id="connectionStatus" class="connection-status status-disconnected">
+                    <i class="fas fa-wifi me-2"></i>Подключение...
+                </span>
+                <span class="text-white ms-3" id="currentTime"></span>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container-fluid mt-4">
+        <div class="row">
+            <div class="col-12">
+                <div class="control-panel">
+                    <div class="row align-items-center">
+                        <div class="col-md-4">
+                            <label for="sensorSelect" class="form-label fw-bold">Выберите датчик:</label>
+                            <select id="sensorSelect" class="form-select">
+                                <option value="">Все датчики</option>
+                            </select>
+                        </div>
+                        <div class="col-md-4">
+                            <label for="timeRangeSelect" class="form-label fw-bold">Период времени:</label>
+                            <select id="timeRangeSelect" class="form-select">
+                                <option value="1h">Последний час</option>
+                                <option value="6h">Последние 6 часов</option>
+                                <option value="24h" selected>Последние 24 часа</option>
+                                <option value="7d">Последние 7 дней</option>
+                                <option value="30d">Последние 30 дней</option>
+                            </select>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label fw-bold">Управление:</label><br>
+                            <button id="refreshBtn" class="btn btn-primary-custom btn-custom me-2">
+                                <i class="fas fa-sync-alt me-2"></i>Обновить
+                            </button>
+                            <button id="exportBtn" class="btn btn-outline-secondary btn-custom">
+                                <i class="fas fa-download me-2"></i>Экспорт
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="stats-grid" id="statsContainer">
+            <!-- Динамически генерируемые карточки статистики -->
+        </div>
+
+        <div class="row mb-4">
+            <div class="col-12">
+                <div class="control-panel">
+                    <h5 class="mb-3"><i class="fas fa-list-ul me-2"></i>Активные датчики</h5>
+                    <div id="sensorsContainer" class="row">
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Графики -->
+        <div class="row">
+            <!-- Температура -->
+            <div class="col-lg-6 mb-4">
+                <div class="chart-container">
+                    <div class="chart-title">
+                        <i class="fas fa-thermometer-half temp-color me-2"></i>
+                        Температура
+                    </div>
+                    <div class="chart-canvas">
+                        <canvas id="temperatureChart"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Влажность -->
+            <div class="col-lg-6 mb-4">
+                <div class="chart-container">
+                    <div class="chart-title">
+                        <i class="fas fa-tint humidity-color me-2"></i>
+                        Влажность
+                    </div>
+                    <div class="chart-canvas">
+                        <canvas id="humidityChart"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Освещенность -->
+            <div class="col-lg-6 mb-4">
+                <div class="chart-container">
+                    <div class="chart-title">
+                        <i class="fas fa-sun light-color me-2"></i>
+                        Освещенность
+                    </div>
+                    <div class="chart-canvas">
+                        <canvas id="illuminanceChart"></canvas>
+                    </div>
+                </div>
+            </div>
+
+          <!-- Давление -->
+            <div class="col-lg-6 mb-4">
+                <div class="chart-container">
+                    <div class="chart-title">
+                        <i class="fas fa-gauge-high pressure-color me-2"></i>
+                        Атмосферное давление
+                    </div>
+                    <div class="chart-canvas">
+                        <canvas id="pressureChart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="row">
+            <div class="col-12">
+                <div class="chart-container">
+                    <div class="chart-title">
+                        <i class="fas fa-terminal me-2"></i>
+                        Лог событий
+                        <button id="clearLogBtn" class="btn btn-sm btn-outline-secondary float-end">
+                            <i class="fas fa-trash me-1"></i>Очистить
+                        </button>
+                    </div>
+                    <div id="logContainer" class="log-container"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="loadingSpinner" class="loading-spinner">
+        <div class="spinner-border text-primary" role="status">
+            <span class="visually-hidden">Загрузка...</span>
+        </div>
+        <p class="mt-2">Загрузка данных...</p>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/axios@1.5.0/dist/axios.min.js"></script>
+    <script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/date-fns@2.30.0/index.min.js"></script>
+    <script
+        src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns@3.0.0/dist/chartjs-adapter-date-fns.bundle.min.js"></script>
+
+    <script src="main.js"></script>
+    <script src="dashboard.js"></script>
+</body>
+
+</html>
